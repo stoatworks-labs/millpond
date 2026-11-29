@@ -57,6 +57,7 @@
 */
 
 #include "Controls.h"
+#include "Diag.h"
 #include "Millpond.h"
 #include "Physics.h"
 
@@ -77,6 +78,8 @@
 #include <map>
 #include <sstream>
 #include <string>
+#include <sys/stat.h>
+#include <thread>
 #include <unistd.h>
 #include <vector>
 
@@ -93,6 +96,11 @@ using Bytes  = std::vector< unsigned char >;
 // Reporting.
 //---------------------------------------------------------------------------
 int g_failures = 0;
+
+/// `--repeat N`: every rig draws each frame N times at the same host time, as
+/// Resolume does (its preview, its output and the thumbnails all draw the one
+/// instant, and SetTime repeats the same time for each).
+int g_repeat = 1;
 
 std::string fmt( const char* format, ... )
 {
@@ -136,6 +144,7 @@ struct Perturb
 	bool banksSwapped      = false;///< --banks expects Open to hold and Walls to lose
 	double stillSlack      = 0.0;///< --still adds this to the expected output
 	bool audioDeaf         = false;///< --audio expects no pebbles from the beat
+	bool repeatAdvances    = false;///< --repeats: the host's repeat draws arrive 1 ms later, a new instant
 
 	// Faraday, for --faraday-negative.
 	double mathieuForcing  = 1.0;  ///< --mathieu expects this times the shake the plugin used
@@ -149,7 +158,7 @@ struct Perturb
 	bool resizeStill       = false;///< --resize presses Still on the resize frame
 	bool offShake          = false;///< --faraday-off sets Shake a hair above 0
 	int rateShift          = 0;    ///< --rate compares against the 60 fps water this many frames early
-	bool stateLeak         = false;///< --state-shaken leaves a texture bound on unit 2 after the frame
+	bool stateLeak         = false;///< --state-shaken leaves a texture bound on unit 5 after the frame
 	double seedBand        = 1.0;  ///< --seed expects the band around this times k_c
 	int seedMirror         = 1;    ///< --seed expects Walls' mirror at N - seedMirror - i (1 is the half cell)
 	double saturationShake = 1.0;  ///< --saturation shakes the 24 fps run this much harder
@@ -466,7 +475,8 @@ enum class AudioFeed
 	Silence,
 	Pulses,///< a bass-heavy spectrum with a hit every half second
 	Drone, ///< a steady bass: the low bins at 1, the rest at 0.05, every frame the same
-	Kick   ///< a kick in the lowest two bins every half second, over a steady pad in the rest
+	Kick,  ///< a kick in the lowest two bins every half second, over a steady pad in the rest
+	Busy   ///< Pulses with a mix under them: every bin flickers by up to 40% a frame, as a real mix does
 };
 
 void feedAudio( MillpondPlugin& plugin, double seconds, AudioFeed feed )
@@ -487,12 +497,18 @@ void feedAudio( MillpondPlugin& plugin, double seconds, AudioFeed feed )
 		return;
 	}
 	const double beat  = std::fmod( seconds, 0.5 );
-	const float strike = feed == AudioFeed::Pulses ? static_cast< float >( 0.15 + 1.5 * std::exp( -beat / 0.06 ) ) : 0.0f;
+	const bool pulses  = feed == AudioFeed::Pulses || feed == AudioFeed::Busy;
+	const float strike = pulses ? static_cast< float >( 0.15 + 1.5 * std::exp( -beat / 0.06 ) ) : 0.0f;
+	//The flicker is a hash of the millisecond and the bin, so every draw of
+	//one instant reads the same spectrum, as it does from Resolume.
+	const uint32_t instant = static_cast< uint32_t >( std::llround( seconds * 1000.0 ) );
 	for( int bin = 0; bin < audio::kBins; ++bin )
 	{
 		const float across = static_cast< float >( bin ) / static_cast< float >( audio::kBins - 1 );
 		const float shape  = 0.7f * ( 1.0f - across ) * ( 1.0f - across ) + 0.2f * ( 0.5f + 0.5f * std::sin( 25.0f * across ) );
-		plugin.SetParamElementValue( PT_AUDIO, static_cast< unsigned int >( bin ), shape * strike );
+		const float flicker =
+			feed == AudioFeed::Busy ? static_cast< float >( 0.6 + 0.4 * hash01( instant, static_cast< uint32_t >( bin ) ) ) : 1.0f;
+		plugin.SetParamElementValue( PT_AUDIO, static_cast< unsigned int >( bin ), shape * strike * flicker );
 	}
 }
 
@@ -517,6 +533,11 @@ struct Rig
 	double clockOffset = 0.0;
 	/// Faraday's --strobe: the host time of each frame, when given.
 	const std::vector< double >* clock = nullptr;
+
+	/// Draws per frame, every one at the frame's host time (`--repeat`).
+	int repeat = g_repeat;
+	/// --repeats' negative control: each repeat draw arrives this much later.
+	double repeatLate = 0.0;
 
 	~Rig()
 	{
@@ -627,19 +648,27 @@ struct Rig
 			const double seconds = clock && static_cast< size_t >( frame ) < clock->size()
 			                           ? ( *clock )[ static_cast< size_t >( frame ) ]
 			                           : clockOffset + static_cast< double >( frame ) / fps;
-			plugin.SetTime( seconds );
-			feedAudio( plugin, seconds, feed );
 			++frame;
 
-			glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
-			glViewport( 0, 0, width, height );
-			glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
-			glClear( GL_COLOR_BUFFER_BIT );
-
-			if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+			//The host draws the one instant `repeat` times, with SetTime
+			//restating the same time and the same spectrum in the Audio
+			//buffer each time.
+			for( int draw = 0; draw < std::max( repeat, 1 ); ++draw )
 			{
-				std::fprintf( stderr, "ProcessOpenGL failed\n" );
-				return false;
+				const double at = seconds + repeatLate * draw;
+				plugin.SetTime( at );
+				feedAudio( plugin, at, feed );
+
+				glBindFramebuffer( GL_FRAMEBUFFER, outputFBO );
+				glViewport( 0, 0, width, height );
+				glClearColor( 0.0f, 0.0f, 0.0f, 0.0f );
+				glClear( GL_COLOR_BUFFER_BIT );
+
+				if( plugin.ProcessOpenGL( &process ) != FF_SUCCESS )
+				{
+					std::fprintf( stderr, "ProcessOpenGL failed\n" );
+					return false;
+				}
 			}
 		}
 		return true;
@@ -2123,8 +2152,11 @@ int stateCheck( bool shaken, bool leak )
 		std::printf( "\n=== state: what the host hands over is what it gets back\n" );
 
 	//A host-like context: a vertex array of its own bound, blending on with
-	//its own function, a clear colour, a scissor box, texture unit 3 active --
-	//none of which the plugin has any business keeping.
+	//its own function, a clear colour, a scissor box, a program of its own in
+	//use, textures of its own on units 0 to 3 with unit 3 left active, and
+	//pixel alignments that are not the default -- none of which the plugin
+	//has any business changing. The SDK's Scoped* bindings put 0 back rather
+	//than what they found, so the program and the textures need saving.
 	Rig rig;
 	if( !rig.Init( 320, 180 ) )
 		return 1;
@@ -2139,6 +2171,29 @@ int stateCheck( bool shaken, bool leak )
 	if( leak )
 		leaked = makeTexture( 4, 4, nullptr );
 	glGenVertexArrays( 1, &hostArray );
+
+	GLuint hostTextures[ 4 ] = {};
+	for( GLuint& texture : hostTextures )
+		texture = makeTexture( 4, 4, nullptr );
+	const char* const hostVertex   = "#version 410 core\nvoid main() { gl_Position = vec4( 0.0 ); }\n";
+	const char* const hostFragment = "#version 410 core\nout vec4 c;\nvoid main() { c = vec4( 1.0 ); }\n";
+	const GLuint hostProgram       = glCreateProgram();
+	for( int stage = 0; stage < 2; ++stage )
+	{
+		const GLuint shader = glCreateShader( stage == 0 ? GL_VERTEX_SHADER : GL_FRAGMENT_SHADER );
+		glShaderSource( shader, 1, stage == 0 ? &hostVertex : &hostFragment, nullptr );
+		glCompileShader( shader );
+		glAttachShader( hostProgram, shader );
+		glDeleteShader( shader );
+	}
+	glLinkProgram( hostProgram );
+	GLint linked = 0;
+	glGetProgramiv( hostProgram, GL_LINK_STATUS, &linked );
+	if( !linked )
+	{
+		Check( false, "the harness's own host program did not link" );
+		return Verdict();
+	}
 	int problems = 0;
 	std::string what;
 
@@ -2152,21 +2207,27 @@ int stateCheck( bool shaken, bool leak )
 		glClearColor( 0.2f, 0.3f, 0.4f, 0.5f );
 		glEnable( GL_SCISSOR_TEST );
 		glScissor( 0, 0, 320, 180 );
+		for( int u = 0; u < 4; ++u )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+			glBindTexture( GL_TEXTURE_2D, hostTextures[ u ] );
+		}
 		glActiveTexture( GL_TEXTURE3 );
-		glActiveTexture( GL_TEXTURE0 );
-		glUseProgram( 0 );
+		glUseProgram( hostProgram );
+		glPixelStorei( GL_PACK_ALIGNMENT, 1 );
+		glPixelStorei( GL_UNPACK_ALIGNMENT, 2 );
 
 		rig.plugin.SetTime( frame / 60.0 );
 		if( rig.plugin.ProcessOpenGL( &rig.process ) != FF_SUCCESS )
 			return 1;
 		if( leak )
 		{
-			glActiveTexture( GL_TEXTURE2 );
+			glActiveTexture( GL_TEXTURE5 );
 			glBindTexture( GL_TEXTURE_2D, leaked );
-			glActiveTexture( GL_TEXTURE0 );
+			glActiveTexture( GL_TEXTURE3 );
 		}
 
-		GLint viewport[ 4 ] = {}, array = 0, program = 0, unit = 0, fbo = 0, src = 0, dst = 0;
+		GLint viewport[ 4 ] = {}, array = 0, program = 0, unit = 0, fbo = 0, src = 0, dst = 0, pack = 0, unpack = 0;
 		GLfloat clear[ 4 ] = {};
 		glGetIntegerv( GL_VIEWPORT, viewport );
 		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &array );
@@ -2176,6 +2237,8 @@ int stateCheck( bool shaken, bool leak )
 		glGetIntegerv( GL_BLEND_SRC_RGB, &src );
 		glGetIntegerv( GL_BLEND_DST_RGB, &dst );
 		glGetFloatv( GL_COLOR_CLEAR_VALUE, clear );
+		glGetIntegerv( GL_PACK_ALIGNMENT, &pack );
+		glGetIntegerv( GL_UNPACK_ALIGNMENT, &unpack );
 
 		auto expect = [ & ]( bool ok, const char* name ) {
 			if( !ok )
@@ -2186,21 +2249,34 @@ int stateCheck( bool shaken, bool leak )
 		};
 		expect( viewport[ 0 ] == 7 && viewport[ 1 ] == 5 && viewport[ 2 ] == 300 && viewport[ 3 ] == 170, "viewport" );
 		expect( array == static_cast< GLint >( hostArray ), "vertex-array" );
-		expect( program == 0, "program" );
-		expect( unit == GL_TEXTURE0, "active-unit" );
+		expect( program == static_cast< GLint >( hostProgram ), "program" );
+		expect( unit == GL_TEXTURE3, "active-unit" );
 		expect( fbo == static_cast< GLint >( rig.outputFBO ), "framebuffer" );
 		expect( glIsEnabled( GL_BLEND ) && src == GL_SRC_ALPHA && dst == GL_ONE_MINUS_SRC_ALPHA, "blend" );
 		expect( glIsEnabled( GL_SCISSOR_TEST ), "scissor" );
 		expect( clear[ 0 ] == 0.2f && clear[ 1 ] == 0.3f && clear[ 2 ] == 0.4f && clear[ 3 ] == 0.5f, "clear-colour" );
+		expect( pack == 1 && unpack == 2, "pixel-alignment" );
 		for( int u = 0; u < 8; ++u )
 		{
 			GLint bound = 0;
 			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
 			glGetIntegerv( GL_TEXTURE_BINDING_2D, &bound );
-			expect( bound == 0, "texture-unit" );
+			expect( bound == ( u < 4 ? static_cast< GLint >( hostTextures[ u ] ) : 0 ), fmt( "texture-unit-%d", u ).c_str() );
 		}
 		glActiveTexture( GL_TEXTURE0 );
 	}
+
+	glUseProgram( 0 );
+	glDeleteProgram( hostProgram );
+	glPixelStorei( GL_PACK_ALIGNMENT, 4 );
+	glPixelStorei( GL_UNPACK_ALIGNMENT, 4 );
+	for( int u = 0; u < 4; ++u )
+	{
+		glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + u ) );
+		glBindTexture( GL_TEXTURE_2D, 0 );
+	}
+	glActiveTexture( GL_TEXTURE0 );
+	glDeleteTextures( 4, hostTextures );
 
 	glDisable( GL_SCISSOR_TEST );
 	glDisable( GL_BLEND );
@@ -2221,7 +2297,8 @@ int stateCheck( bool shaken, bool leak )
 		       "the frames ran shaken: every Faraday pass, the kernel's transforms included" );
 
 	Check( problems == 0, fmt( "three frames: viewport, vertex array, program, active unit, framebuffer, blend, scissor, "
-	                           "clear colour and eight texture units all as the host left them (%d wrong:%s)",
+	                           "clear colour, pixel alignment and eight texture units all as the host left them "
+	                           "(%d wrong:%s)",
 	                           problems, what.empty() ? " none" : what.c_str() ) );
 	return Verdict();
 }
@@ -3950,7 +4027,7 @@ int runFaradayNegative()
 	{
 		Perturb p;
 		p.stateLeak = true;
-		cases.push_back( { "state-shaken", runStateShaken, p, "the host's view after the frame has a texture left on unit 2" } );
+		cases.push_back( { "state-shaken", runStateShaken, p, "the host's view after the frame has a texture left on unit 5" } );
 	}
 	{
 		Perturb p;
@@ -4005,6 +4082,249 @@ int runFaradayNegative()
 	std::printf( "\nFaraday negative controls: %zu perturbations, %d of them undetected\n", cases.size(), unfalsifiable );
 	std::printf( "\n  %s\n", unfalsifiable == 0 ? "PASS" : "FAIL" );
 	return unfalsifiable == 0 ? 0 : 1;
+}
+
+//===========================================================================
+// --repeats
+//
+// Resolume draws each instant two or more times -- the preview, the output,
+// the thumbnails -- with SetTime restating the same time and the Audio buffer
+// holding the same spectrum. No time has passed, so nothing may move: the
+// third draw of an instant must be the first draw of it, bit for bit, and so
+// must every frame after. Anything stepped per CALL rather than per second
+// (a follower that snaps when dt is 0, an onset floor, a peak) shows up here
+// as a difference that grows.
+//===========================================================================
+struct RepeatRun
+{
+	Floats output, surface;
+	size_t injected = 0;
+	std::vector< float > trace;///< per frame: the bass envelope (shaken) or nothing
+};
+
+bool repeatRun( int scene, int repeat, double late, RepeatRun& run )
+{
+	Rig rig;
+	rig.repeat     = repeat;
+	rig.repeatLate = late;
+	if( !rig.Init( 160, 90 ) )
+		return false;
+	rig.plugin.KeepInjectedLog( true );
+
+	int frames = 240;
+	if( scene == 1 || scene == 2 )
+	{
+		//The analyser: onsets drop pebbles (1), the normalised level thickens
+		//the rain (2). Nothing else falls, so every impact is the analyser's.
+		rig.Calm();
+		rig.Set( PT_DETAIL, detailParam( 256 ) );
+		rig.Set( scene == 1 ? PT_AUDIO_PEBBLES : PT_AUDIO_RAIN, scene == 1 ? 0.6f : 1.0f );
+		rig.feed = AudioFeed::Busy;
+		frames   = 600;
+	}
+	else if( scene == 3 )
+	{
+		//The bass envelope, driving the shake: a kick every half second.
+		ShakeSetup setup;
+		setup.cells     = 256;
+		setup.walls     = false;
+		setup.overdrive = 2.0;
+		setup.pattern   = static_cast< int >( Pattern::Squares );
+		applyShake( rig, setup );
+		rig.feed = AudioFeed::Kick;
+	}
+
+	for( int f = 0; f < frames; ++f )
+	{
+		//Scene 0 is the defaults (rain on) with a press of each button, which
+		//the first draw of its instant must take and the others must not.
+		if( scene == 0 && f == 10 )
+			rig.Press( PT_DROP );
+		if( scene == 0 && f == 20 )
+			rig.Press( PT_SKIM );
+		if( !rig.Render( 1 ) )
+			return false;
+		if( scene == 3 )
+			run.trace.push_back( rig.plugin.FaradayBass() );
+	}
+	//The last draw of a repeated instant takes no time, so only the single
+	//draws can say the shaken passes ran.
+	if( scene == 3 && repeat == 1 && !requireShaken( rig, "repeats" ) )
+		return false;
+
+	run.output   = rig.Output();
+	run.surface  = rig.Surface();
+	run.injected = rig.plugin.InjectedForTest().size();
+	return true;
+}
+
+double maxDifference( const Floats& a, const Floats& b )
+{
+	if( a.size() != b.size() )
+		return 1e30;
+	double worst = 0.0;
+	for( size_t i = 0; i < a.size(); ++i )
+		worst = std::max( worst, std::fabs( static_cast< double >( a[ i ] ) - b[ i ] ) );
+	return worst;
+}
+
+int runRepeats( const Perturb& perturb )
+{
+	std::printf( "\n=== repeats: three draws of each instant are one draw of it, bit for bit\n" );
+
+	const char* const names[] = { "rain, a Drop and a Skim", "Audio Pebbles on a busy beat", "Audio Rain on a busy beat",
+		                          "shaken by a kick" };
+	for( int scene = 0; scene < 4; ++scene )
+	{
+		RepeatRun once, thrice;
+		if( !repeatRun( scene, 1, 0.0, once ) || !repeatRun( scene, 3, perturb.repeatAdvances ? 0.001 : 0.0, thrice ) )
+			return 1;
+
+		const double output  = maxDifference( once.output, thrice.output );
+		const double surface = maxDifference( once.surface, thrice.surface );
+		double trace         = 0.0;
+		for( size_t i = 0; i < once.trace.size() && i < thrice.trace.size(); ++i )
+			trace = std::max( trace, static_cast< double >( std::fabs( once.trace[ i ] - thrice.trace[ i ] ) ) );
+
+		std::string extra;
+		if( scene == 3 )
+			extra = fmt( ", bass envelope max |diff| %.3g", trace );
+		Check( output == 0.0 && surface == 0.0 && once.injected == thrice.injected && trace == 0.0,
+		       fmt( "%s: output max |diff| %.3g, surface max |diff| %.3g, %zu impacts once and %zu drawn three times%s",
+		            names[ scene ], output, surface, once.injected, thrice.injected, extra.c_str() ) );
+	}
+	return Verdict();
+}
+
+//===========================================================================
+// --host-clock
+//
+// Every other check declares the harness's clock to be seconds
+// (SetClockScaleForTest). Resolume sends milliseconds, an hour or more in,
+// and the plugin votes on the unit against the wall clock, running on the
+// wall clock until the vote settles. This runs that path as Resolume does:
+// real time at 60 fps, milliseconds from 3.6e6, each instant drawn twice.
+// The water must never step by more than a frame or two -- the frame that
+// settled the vote once stepped ACROSS the two clocks, the whole 0.25 s clamp
+// (AGENTS.md) -- and once settled, by exactly a frame of host time.
+//===========================================================================
+int runHostClock( const Perturb& )
+{
+	std::printf( "\n=== host-clock: milliseconds from an hour in, voted on in real time, each instant drawn twice\n" );
+
+	Rig rig;
+	rig.repeat      = 2;
+	rig.clockOffset = 3600.0 * 1000.0;
+	rig.fps         = 60.0 / 1000.0;//frame / fps in milliseconds: 16.67 ms a frame
+	if( !rig.Init( 160, 90 ) )
+		return 1;
+	rig.plugin.SetClockScaleForTest( 0.0 );//undecided: vote, as in a host
+	rig.Calm();
+	rig.Set( PT_DETAIL, detailParam( 256 ) );
+	rig.Set( PT_CAUSTICS, 0.0f );
+
+	const int frames   = 45;
+	double biggest     = 0.0;
+	double lastSim     = rig.plugin.SimTime();
+	std::vector< double > steps;
+	const auto start = std::chrono::steady_clock::now();
+	for( int f = 0; f < frames; ++f )
+	{
+		std::this_thread::sleep_until( start + std::chrono::microseconds( static_cast< long long >( f * 1e6 / 60.0 ) ) );
+		if( !rig.Render( 1 ) )
+			return 1;
+		const double step = rig.plugin.SimTime() - lastSim;
+		lastSim           = rig.plugin.SimTime();
+		steps.push_back( step );
+		biggest = std::max( biggest, step );
+	}
+
+	//Settled on milliseconds: the last ten frames each step a frame of host
+	//time, 1/60 s times Speed 1 as a float (1e-7 out). On the wall clock a
+	//step is off by the scheduler's jitter, 1e-4 s and more; on seconds it
+	//would be the clamp.
+	double worst = 0.0;
+	for( int f = frames - 10; f < frames; ++f )
+		worst = std::max( worst, std::fabs( steps[ static_cast< size_t >( f ) ] - 1.0 / 60.0 ) );
+	Check( worst < 1e-6, fmt( "settled on milliseconds: the last ten frames each stepped 1/60 s of host time (worst off by "
+	                          "%.1e s, bound 1e-6)", worst ) );
+
+	//Never more than a frame or two of real time, whatever the scheduler did:
+	//the bound is 0.1 s, and the jump it guards against is the 0.25 s clamp.
+	Check( biggest < 0.1, fmt( "the biggest step of any frame, the settling one included: %.4f s (bound 0.1)", biggest ) );
+	return Verdict();
+}
+
+//===========================================================================
+// --diag
+//
+// Arena 7.29 deinitialises one instance on another thread while it creates
+// the next, and the SDK's prototype goes mid-instantiateGL if a constructor
+// is slow: so the constructor must take microseconds and touch no disk. The
+// log folder is made in InitGL, once a process, with mkdir(2): it was
+// `std::system( "mkdir -p '<folder>'" )`, a shell forked inside the host, and
+// a home folder with a quote in its name (O'Brien) ended the quoting early,
+// so the folder was never made and nothing was ever logged.
+//
+// Its own process: the log is opened once per process, so this has to be the
+// first thing that opens it.
+//===========================================================================
+bool exists( const std::string& path )
+{
+	struct stat info {};
+	return ::stat( path.c_str(), &info ) == 0;
+}
+
+int runDiag( const Perturb& )
+{
+	std::printf( "\n=== diag: the constructor touches no disk; the log folder is made, quote and all\n" );
+
+	const char* tmp      = std::getenv( "TMPDIR" );
+	std::string pattern  = std::string( tmp && *tmp ? tmp : "/tmp" ) + "/mptest-diag.XXXXXX";
+	std::vector< char > base( pattern.begin(), pattern.end() );
+	base.push_back( '\0' );
+	if( ::mkdtemp( base.data() ) == nullptr )
+	{
+		Check( false, "could not make a scratch folder" );
+		return Verdict();
+	}
+	//Two levels that do not exist yet, the first with a quote in its name.
+	const std::string parent = std::string( base.data() ) + "/O'Brien's \"pond\"";
+	const std::string folder = parent + "/logs";
+	::setenv( "MILLPOND_LOG_DIR", folder.c_str(), 1 );
+
+	using clock = std::chrono::steady_clock;
+	const auto constructStart = clock::now();
+	double constructed        = 0.0;
+	{
+		MillpondPlugin plugin;
+		constructed = std::chrono::duration< double, std::micro >( clock::now() - constructStart ).count();
+	}
+	const bool touched = exists( parent );
+	Check( constructed < 1000.0 && !touched,
+	       fmt( "the first constructor took %.0f us (bound 1000) and %s the log folder", constructed,
+	            touched ? "MADE" : "did not touch" ) );
+
+	const auto initStart = clock::now();
+	diag::init();
+	const double initialised = std::chrono::duration< double, std::micro >( clock::now() - initStart ).count();
+	diag::info( "mptest --diag" );
+
+	const std::string path = diag::logPath();
+	std::ifstream file( path );
+	std::stringstream text;
+	text << file.rdbuf();
+	const bool logged = exists( folder ) && text.str().find( "mptest --diag" ) != std::string::npos;
+	Check( logged && initialised < 2000.0,
+	       fmt( "the log folder through a quote in its path: %s, in %.0f us (bound 2000)",
+	            logged ? "made and written" : "NOT made, nothing logged", initialised ) );
+
+	::unlink( path.c_str() );
+	::rmdir( folder.c_str() );
+	::rmdir( parent.c_str() );
+	::rmdir( base.data() );
+	::unsetenv( "MILLPOND_LOG_DIR" );
+	return Verdict();
 }
 
 //===========================================================================
@@ -4085,6 +4405,11 @@ int runNegative()
 		Perturb p;
 		p.audioDeaf = true;
 		cases.push_back( { "audio", runAudio, p, "expect the beat to drop nothing" } );
+	}
+	{
+		Perturb p;
+		p.repeatAdvances = true;
+		cases.push_back( { "repeats", runRepeats, p, "send each repeat draw 1 ms later, a new instant" } );
 	}
 
 	int unfalsifiable = 0;
@@ -4373,7 +4698,7 @@ float valueAt( const Track& track, int frame )
 /// --pipe and --film. Raw RGBA, top row first, one frame at a time, on the
 /// synthetic 60 fps clock -- so a stall in ffmpeg cannot show up as the water
 /// speeding up afterwards.
-int runPipe( int width, int height, const std::string& scriptPath, int filmFrames, bool beat,
+int runPipe( int width, int height, const std::string& scriptPath, int filmFrames, AudioFeed feed,
              const std::vector< std::string >& settings, double fps )
 {
 	Rig rig;
@@ -4382,9 +4707,8 @@ int runPipe( int width, int height, const std::string& scriptPath, int filmFrame
 	//The clock the frames are stamped with: a take at 30 fps must run the
 	//effect at 30 fps, or everything in it moves at twice the speed it
 	//will play back at.
-	rig.fps = fps;
-	if( beat )
-		rig.feed = AudioFeed::Pulses;
+	rig.fps  = fps;
+	rig.feed = feed;
 
 	for( const std::string& setting : settings )
 	{
@@ -4527,9 +4851,11 @@ int main( int argc, char** argv )
 				"  --pipe            raw RGBA frames on stdin, raw RGBA frames on stdout\n"
 				"  --film N          N frames of the card, raw RGBA frames on stdout\n"
 				"  --script PATH     parameter cues for --pipe/--film: 'frame Name value'\n"
-				"  --fps N           the clock for --pipe/--film (default 60)\n\n"
+				"  --fps N           the clock for --pipe/--film (default 60)\n"
+				"  --repeat N        draw every frame N times at the same host time, as Resolume does\n\n"
 				"  --fft --modes --gravity --quiet --shallow --banks --refraction --fresnel\n"
-				"  --caustics --still --skim-check --rain --audio --state --negative --bench\n\n"
+				"  --caustics --still --skim-check --rain --audio --repeats --diag --host-clock\n"
+				"  --state --negative --bench\n\n"
 				"  Faraday, at the raster --size gives (MPTEST_RENDERER=software for Apple's software renderer):\n"
 				"  --mathieu --onset --half --wavelength --pattern --strobe --clock --resize --seed\n"
 				"  --saturation\n"
@@ -4567,6 +4893,8 @@ int main( int argc, char** argv )
 		}
 		else if( argument == "--fps" && hasNext )
 			fps = std::max( 1.0, std::atof( argv[ ++i ] ) );
+		else if( argument == "--repeat" && hasNext )
+			g_repeat = std::max( 1, std::atoi( argv[ ++i ] ) );
 		else if( argument == "--script" && hasNext )
 			scriptPath = argv[ ++i ];
 		else if( argument == "--width" && hasNext )
@@ -4580,7 +4908,7 @@ int main( int argc, char** argv )
 		else if( argument == "--fft" || argument == "--modes" || argument == "--gravity" || argument == "--quiet"
 		         || argument == "--shallow" || argument == "--banks" || argument == "--refraction"
 		         || argument == "--fresnel" || argument == "--caustics" || argument == "--still"
-		         || argument == "--rain" || argument == "--audio" || argument == "--negative" || argument == "--bench"
+		         || argument == "--rain" || argument == "--audio" || argument == "--repeats" || argument == "--diag" || argument == "--host-clock" || argument == "--negative" || argument == "--bench"
 		         || argument == "--state" || argument == "--mathieu" || argument == "--onset" || argument == "--half"
 		         || argument == "--wavelength" || argument == "--pattern" || argument == "--strobe" || argument == "--seed" || argument == "--saturation"
 		         || argument == "--clock" || argument == "--resize" || argument == "--faraday-off"
@@ -4639,7 +4967,9 @@ int main( int argc, char** argv )
 		{ "quiet", runQuiet },     { "shallow", runShallow },   { "banks", runBanks },
 		{ "refraction", runRefraction }, { "fresnel", runFresnel }, { "caustics", runCaustics },
 		{ "still", runStill },     { "skim", runSkim },         { "rain", runRain },
-		{ "audio", runAudio },       { "state", runState },
+		{ "audio", runAudio },       { "repeats", runRepeats },   { "diag", runDiag },
+		{ "host-clock", runHostClock },
+		{ "state", runState },
 		{ "mathieu", runMathieu },   { "onset", runOnset },       { "half", runHalf },
 		{ "wavelength", runWavelength }, { "pattern", runPattern }, { "strobe", runStrobe }, { "seed", runSeed }, { "saturation", runSaturation },
 		{ "clock", runClock },       { "resize", runResize },     { "faraday-off", runFaradayOff },
@@ -4664,7 +4994,8 @@ int main( int argc, char** argv )
 		//failed write and exit 1, not kill it with SIGPIPE (141): the second
 		//is indistinguishable from a crash to whatever is filming.
 		std::signal( SIGPIPE, SIG_IGN );
-		result = runPipe( width, height, scriptPath, filmFrames, beat, settings, fps );
+		const AudioFeed feed = kick ? AudioFeed::Kick : drone ? AudioFeed::Drone : beat ? AudioFeed::Pulses : AudioFeed::Silence;
+		result = runPipe( width, height, scriptPath, filmFrames, feed, settings, fps );
 	}
 	else if( !ran && mode == "negative" )
 		result = runNegative();

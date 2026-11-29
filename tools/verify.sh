@@ -321,8 +321,33 @@ step "Checks"
 "$BUILD/mptest" --skim-check
 "$BUILD/mptest" --rain
 "$BUILD/mptest" --audio
+"$BUILD/mptest" --repeats
 
 "$BUILD/mptest" --state
+"$BUILD/mptest" --diag
+"$BUILD/mptest" --host-clock
+
+#---------------------------------------------------------------------------
+step "Repeated draws"
+#---------------------------------------------------------------------------
+# Resolume draws each instant two or more times -- the preview, the output,
+# the thumbnails -- with SetTime restating the same time. Nothing may move on
+# a repeat, so a take drawn three times a frame must be the take drawn once,
+# byte for byte: the rain and the buttons, the audio analyser (onsets and the
+# normalised level) and the shake's bass envelope. --repeats holds the floats
+# to the same; this is the filmed picture, through --film.
+film_sum() { "$BUILD/mptest" --film 240 --size 160x90 "$@" | shasum -a 256 | cut -d' ' -f1; }
+for scene in rain audio shaken; do
+	case "$scene" in
+		rain)   args=( --set "Rain=0.6" --set "Detail=1" ) ;;
+		audio)  args=( --beat --set "Audio Pebbles=0.6" --set "Audio Rain=1" --set "Detail=1" ) ;;
+		shaken) args=( --kick --set "Shake=0.5" --set "Detail=1" ) ;;
+	esac
+	once="$( film_sum "${args[@]}" )"
+	thrice="$( film_sum --repeat 3 "${args[@]}" )"
+	[[ "$once" == "$thrice" ]] || fail "$scene: drawing each instant three times changed the take ($once against $thrice)"
+	echo "ok   $scene: each instant drawn three times is the take drawn once, byte for byte"
+done
 
 #---------------------------------------------------------------------------
 step "Faraday"
@@ -425,6 +450,22 @@ if [[ "${MUTANTS:-0}" == "1" ]]; then
 	python3 tools/mutate.py
 else
 	echo "   skipped: set MUTANTS=1 (one-character mutants of the four Faraday shaders)"
+fi
+
+#---------------------------------------------------------------------------
+step "Arena presets"
+#---------------------------------------------------------------------------
+# The XML compiled into the plugin (presets/arena/**.xml) must be what
+# presets/arena.json says, built by the fleet kit in
+# stoatworks-backend/resolume-presets. The kit lives outside this repo, so a
+# machine without the backend checkout skips the check.
+KIT="${ARENA_PRESETS_KIT:-$HOME/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py}"
+if [[ ! -f "$KIT" ]]; then
+	echo "   skipped: no kit at $KIT -- presets/arena/**.xml is UNCHECKED"
+elif python3 "$KIT" build . --check >/dev/null 2>&1; then
+	echo "   ok   presets/arena/**.xml agrees with presets/arena.json"
+else
+	fail "presets/arena/**.xml is stale: run $KIT build ."
 fi
 
 #---------------------------------------------------------------------------

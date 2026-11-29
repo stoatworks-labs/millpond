@@ -1,0 +1,330 @@
+{
+  "SW Millpond": {
+    "uid": "MP01",
+    "kind": "effect",
+    "harvested_from": "Arena 7.29.0",
+    "params": [
+      {
+        "name": "Opacity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0,
+        "drywet": true
+      },
+      {
+        "name": "Pond Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5109999775886536
+      },
+      {
+        "name": "Depth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7250000238418579
+      },
+      {
+        "name": "Surface Tension",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Viscosity",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.20000000298023224
+      },
+      {
+        "name": "Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6836408376693726
+      },
+      {
+        "name": "Banks",
+        "type": "choice",
+        "options": [
+          "Open",
+          "Walls"
+        ],
+        "default": "Open",
+        "values": [
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Detail",
+        "type": "choice",
+        "options": [
+          "256",
+          "512",
+          "1024",
+          "2048"
+        ],
+        "default": "1024",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 2.0
+      },
+      {
+        "name": "Pebble X",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Pebble Y",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Pebble Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.7300000190734863
+      },
+      {
+        "name": "Splash",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.800000011920929
+      },
+      {
+        "name": "Scatter",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Heading",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Throw Speed",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.38999998569488525
+      },
+      {
+        "name": "Skim Angle",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.27000001072883606
+      },
+      {
+        "name": "Bounces",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.23000000417232513
+      },
+      {
+        "name": "Rain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.27000001072883606
+      },
+      {
+        "name": "Rain Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.46000000834465027
+      },
+      {
+        "name": "Audio",
+        "type": "choice",
+        "options": [
+          "Local",
+          "Composition",
+          "External"
+        ],
+        "default": "Composition",
+        "values": [
+          2.0,
+          0.0,
+          1.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Audio Pebbles",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Audio Rain",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Caustics",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5
+      },
+      {
+        "name": "Sun Elevation",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.9375
+      },
+      {
+        "name": "Sun Azimuth",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3499999940395355
+      },
+      {
+        "name": "Sun Size",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.38999998569488525
+      },
+      {
+        "name": "Reflection",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.3333333432674408
+      },
+      {
+        "name": "Sky",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.550000011920929
+      },
+      {
+        "name": "Sky_Green",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.6499999761581421
+      },
+      {
+        "name": "Sky_Blue",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.75
+      },
+      {
+        "name": "Glint",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.30000001192092896
+      },
+      {
+        "name": "View",
+        "type": "choice",
+        "options": [
+          "Picture",
+          "Height",
+          "Slope",
+          "Caustics"
+        ],
+        "default": "Picture",
+        "values": [
+          0.0,
+          1.0,
+          2.0,
+          3.0
+        ],
+        "default_value": 0.0
+      },
+      {
+        "name": "Mix",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 1.0
+      },
+      {
+        "name": "Shake",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.0
+      },
+      {
+        "name": "Drive",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.218104287981987
+      },
+      {
+        "name": "Damping",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.5252185463905334
+      },
+      {
+        "name": "Slow Motion",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.45154500007629395
+      },
+      {
+        "name": "Pattern",
+        "type": "choice",
+        "options": [
+          "Stripes",
+          "Squares",
+          "Hexagons"
+        ],
+        "default": "Squares",
+        "values": [
+          0.0,
+          1.0,
+          2.0
+        ],
+        "default_value": 1.0
+      },
+      {
+        "name": "Bass Bins",
+        "type": "range",
+        "min": 0.0,
+        "max": 1.0,
+        "default": 0.06666667014360428
+      }
+    ]
+  }
+}

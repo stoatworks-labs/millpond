@@ -1,0 +1,94 @@
+<?xml version="1.0" encoding="UTF-8"?>
+
+<Preset name="Golden Syrup" uniqueId="MP01" className="SW Millpond">
+  <versionInfo name="Resolume Arena" majorVersion="7" minorVersion="29" microVersion="0" revision="33052"/>
+  <RenderPass name="SW Millpond" type="DryWetEffect" uniqueTypeId="MP01" uniqueId="5942139824405" baseType="DryWetEffect">
+    <Params name="Params">
+    </Params>
+    <RenderPass name="SW Millpond" type="FFGLEffect" uniqueTypeId="MP01" uniqueId="5057182839359" baseType="Effect" dwType="Effect">
+      <Params name="Params">
+        <ParamRange name="Pond Size" T="DOUBLE" default="0.5109999775886536" value="0.5109999775886536">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Depth" T="DOUBLE" default="0.7250000238418579" value="0.7250000238418579">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Surface Tension" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Viscosity" T="DOUBLE" default="0.20000000298023224" value="1">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Speed" T="DOUBLE" default="0.6836408376693726" value="0.6836408376693726">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Banks" T="FLOAT" default="0" value="0" storeChoices="0"/>
+        <ParamRange name="Pebble Size" T="DOUBLE" default="0.7300000190734863" value="0.869">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Splash" T="DOUBLE" default="0.800000011920929" value="0.800000011920929">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Scatter" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Throw Speed" T="DOUBLE" default="0.38999998569488525" value="0.38999998569488525">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Skim Angle" T="DOUBLE" default="0.27000001072883606" value="0.27000001072883606">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Bounces" T="DOUBLE" default="0.23000000417232513" value="0.23000000417232513">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Rain" T="DOUBLE" default="0.27000001072883606" value="0.27000001072883606">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Rain Size" T="DOUBLE" default="0.46000000834465027" value="0.46000000834465027">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Caustics" T="DOUBLE" default="0.5" value="0.5">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sun Elevation" T="DOUBLE" default="0.9375" value="0.9375">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sun Azimuth" T="DOUBLE" default="0.3499999940395355" value="0.3499999940395355">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sun Size" T="DOUBLE" default="0.38999998569488525" value="0.38999998569488525">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Reflection" T="DOUBLE" default="0.3333333432674408" value="0.3333333432674408">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sky" T="DOUBLE" default="0.550000011920929" value="0.85">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sky_Green" T="DOUBLE" default="0.6499999761581421" value="0.6">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Sky_Blue" T="DOUBLE" default="0.75" value="0.25">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Glint" T="DOUBLE" default="0.30000001192092896" value="0.30000001192092896">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Shake" T="DOUBLE" default="0" value="0">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Drive" T="DOUBLE" default="0.218104287981987" value="0.218104287981987">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Damping" T="DOUBLE" default="0.5252185463905334" value="0.5252185463905334">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamRange name="Slow Motion" T="DOUBLE" default="0.45154500007629395" value="0.45154500007629395">
+          <PhaseSourceStatic name="PhaseSourceStatic"/>
+        </ParamRange>
+        <ParamChoice name="Pattern" T="FLOAT" default="1" value="1" storeChoices="0"/>
+      </Params>
+      <FFGLPlugin name="FFGLPlugin" uniqueId="MP01"/>
+    </RenderPass>
+  </RenderPass>
+</Preset>

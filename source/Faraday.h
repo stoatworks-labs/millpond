@@ -102,6 +102,7 @@ public:
 private:
 	float envelope = 0.0f;
 	float peak     = 0.0f;
+	bool primed    = false;///< the first frame snaps; after it, a frame of no time changes nothing
 };
 
 //---------------------------------------------------------------------------

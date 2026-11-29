@@ -21,6 +21,10 @@ namespace millpond
 */
 struct SavedGLState
 {
+	/// The units the passes bind: 0 to 2 in the composite, 0 to 3 in the
+	/// shaken evolve.
+	static constexpr int kUnits = 4;
+
 	GLint viewport[ 4 ];
 	GLboolean blend;
 	GLint blendSrcRGB;
@@ -34,6 +38,8 @@ struct SavedGLState
 	GLboolean scissorTest;
 	GLint vertexArray;
 	GLint activeTexture;
+	GLint program;
+	GLint textures[ kUnits ];
 
 	void Capture()
 	{
@@ -59,6 +65,18 @@ struct SavedGLState
 		programPointSize = glIsEnabled( GL_PROGRAM_POINT_SIZE );
 		glGetIntegerv( GL_VERTEX_ARRAY_BINDING, &vertexArray );
 		glGetIntegerv( GL_ACTIVE_TEXTURE, &activeTexture );
+		//The program and the 2D textures on every unit the passes use. The
+		//SDK's ScopedShaderBinding and Scoped2DTextureBinding put back 0, not
+		//what they found, and a buffer allocated on the first frame binds on
+		//whichever unit the host left active: a host that keeps its own
+		//bound across a plugin call found them gone (`mptest --state`).
+		glGetIntegerv( GL_CURRENT_PROGRAM, &program );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glGetIntegerv( GL_TEXTURE_BINDING_2D, &textures[ unit ] );
+		}
+		glActiveTexture( static_cast< GLenum >( activeTexture ) );
 	}
 
 	void Restore() const
@@ -83,7 +101,13 @@ struct SavedGLState
 		//Put back the host's, not 0: a host that keeps a vertex array bound
 		//across plugin calls would otherwise find it gone.
 		glBindVertexArray( static_cast< GLuint >( vertexArray ) );
+		for( int unit = 0; unit < kUnits; ++unit )
+		{
+			glActiveTexture( static_cast< GLenum >( GL_TEXTURE0 + unit ) );
+			glBindTexture( GL_TEXTURE_2D, static_cast< GLuint >( textures[ unit ] ) );
+		}
 		glActiveTexture( static_cast< GLenum >( activeTexture ) );
+		glUseProgram( static_cast< GLuint >( program ) );
 	}
 };
 
@@ -98,6 +122,10 @@ struct ScopedGLState
 		glDisable( GL_DEPTH_TEST );
 		glDisable( GL_CULL_FACE );
 		glDisable( GL_SCISSOR_TEST );
+		//Unit 0 for the bindings made by hand (the twiddles, the drive table,
+		//the buffers' allocation), so none of them lands on a host's unit
+		//that Restore does not cover.
+		glActiveTexture( GL_TEXTURE0 );
 	}
 	~ScopedGLState()
 	{

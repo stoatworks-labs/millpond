@@ -8,7 +8,8 @@ namespace millpond::audio
 namespace
 {
 /// A one-pole coefficient for a time constant, given the frame length. Returns
-/// 1 -- snap straight to the target -- for a time constant of zero.
+/// 1 -- snap straight to the target -- for a time constant of zero, and for a
+/// frame of no length, which Update() only lets through on the primed frame.
 float coefficient( float dt, float tau )
 {
 	if( tau <= 1e-4f || dt <= 0.0f )
@@ -53,6 +54,20 @@ void Analyser::Reset()
 
 void Analyser::Update( const float* bins, int count, float dt, const Settings& settings )
 {
+	//No time has passed, so nothing moves and nothing fires. Resolume draws
+	//each instant two or more times (the preview, the output, the
+	//thumbnails), restating the same time and the same spectrum. Run on, every
+	//one-pole below would snap (dt 0 is coefficient 1): the flux floor fell
+	//to 0 and the noise in a mix fired onsets, the peak fell to the level so
+	//Audio Rain read full scale, the kick's hold was lost. Measured with
+	//`mptest --repeats`: 24 pebbles drawn once, 110 drawn three times. Only
+	//the very first frame, which has nothing to filter from, may snap.
+	if( primed && !( dt > 0.0f ) )
+	{
+		fired = false;
+		return;
+	}
+
 	const int n = std::clamp( count, 0, kBins );
 
 	const float attack   = coefficient( dt, std::max( 0.0f, settings.attackSeconds ) );

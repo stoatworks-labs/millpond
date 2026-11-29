@@ -15,7 +15,8 @@ constexpr float kPeakTau  = 3.0f;
 constexpr float kPeakFloor = 0.02f;
 
 /// A one-pole coefficient, exact for the frame's length; 1 (snap) when no time
-/// passed, which is what primes the envelope on the first frame.
+/// passed, which is what primes the envelope on the first frame. Bass::Update
+/// lets a frame of no time through on that frame only.
 float coefficient( double dt, float tau )
 {
 	if( dt <= 0.0 )
@@ -66,10 +67,20 @@ double ShakenDamping( double k, double viscosity, double walls )
 void Bass::Reset()
 {
 	envelope = peak = 0.0f;
+	primed          = false;
 }
 
 void Bass::Update( const float* bins, int count, int bassBins, double dt )
 {
+	//No time has passed: nothing to attack or release, and the peak has not
+	//fallen. Resolume draws each instant two or more times at the same time,
+	//and run on, each repeat snapped the envelope to the raw bass and the
+	//peak down to it -- the 80 ms release and the 3 s normalisation gone, so
+	//Shake ran on the kick's raw shape at full scale (`mptest --repeats`).
+	if( primed && !( dt > 0.0 ) )
+		return;
+	primed = true;
+
 	const int n = std::clamp( std::min( bassBins, count ), 0, 64 );
 	float sum   = 0.0f;
 	for( int i = 0; i < n; ++i )

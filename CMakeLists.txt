@@ -1,7 +1,7 @@
 cmake_minimum_required(VERSION 3.15)
 
 project(Millpond
-    VERSION 0.2.0
+    VERSION 0.2.1
     LANGUAGES CXX
 )
 
@@ -75,12 +75,21 @@ add_library(millpond_core OBJECT
     source/Shaders.cpp
     source/Millpond.h
     source/Millpond.cpp
+    source/ArenaPresets.h
+    source/ArenaPresets.cpp
 )
 
 target_include_directories(millpond_core PUBLIC source)
 target_link_libraries(millpond_core PUBLIC ffgl::sdk)
 target_compile_definitions(millpond_core PUBLIC MILLPOND_VERSION="${PROJECT_VERSION}")
 set_target_properties(millpond_core PROPERTIES POSITION_INDEPENDENT_CODE ON)
+
+# Arena-native presets (presets/arena/**.xml, built by arena_presets.py),
+# written into Resolume's preset folder on first load under a ledger keyed by
+# MP01. See source/ArenaPresets.h.
+# Anywhere but Resolume it writes nothing.
+include(cmake/ArenaPresets.cmake)
+arena_presets_embed(millpond_core "${CMAKE_CURRENT_SOURCE_DIR}/presets/arena" MP01)
 
 # On Windows/Linux the SDK headers we include pull in <GL/glew.h>. The SDK links
 # GLEW privately, so consumers need it too for the include path (and for the

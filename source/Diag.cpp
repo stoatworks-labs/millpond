@@ -7,6 +7,8 @@
 
 #if defined( _WIN32 )
 	#include <windows.h>
+#else
+	#include <sys/stat.h>
 #endif
 
 namespace millpond::diag
@@ -67,8 +69,20 @@ void createDirectories( const std::string& path )
 	}
 	CreateDirectoryA( path.c_str(), nullptr );
 #else
-	std::string command = "mkdir -p '" + path + "'";
-	(void)std::system( command.c_str() );
+	//mkdir(2), a level at a time. This was `std::system( "mkdir -p '...'" )`:
+	//a shell forked inside the host on the thread initialising GL (4 ms
+	//here), and a home folder with a quote in it ended the quoting early, so
+	//the shell made a different folder and nothing was ever logged
+	//(`mptest --diag`). An existing level is EEXIST, which is fine.
+	std::string partial;
+	partial.reserve( path.size() );
+	for( char c : path )
+	{
+		if( c == '/' && !partial.empty() )
+			::mkdir( partial.c_str(), 0755 );
+		partial += c;
+	}
+	::mkdir( path.c_str(), 0755 );
 #endif
 }
 

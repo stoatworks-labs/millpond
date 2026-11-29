@@ -1,0 +1,73 @@
+{
+  "SW Millpond": {
+    "kind": "effect",
+    "uid": "MP01",
+    "keep": [
+      "Detail",
+      "Pebble X",
+      "Pebble Y",
+      "Heading",
+      "Audio",
+      "Audio Pebbles",
+      "Audio Rain",
+      "View",
+      "Mix",
+      "Bass Bins",
+      "Opacity"
+    ],
+    "presets": [
+      {
+        "name": "Garden Pond",
+        "params": {
+          "Depth": 0.725,
+          "Rain": 0.27
+        }
+      },
+      {
+        "name": "Puddle in the Rain",
+        "params": {
+          "Depth": 0.133,
+          "Rain": 0.63,
+          "Rain Size": 0.231
+        }
+      },
+      {
+        "name": "Swimming Pool",
+        "params": {
+          "Pond Size": 0.642,
+          "Depth": 0.958,
+          "Banks": "Walls",
+          "Sun Size": 0.216
+        }
+      },
+      {
+        "name": "Golden Syrup",
+        "params": {
+          "Viscosity": 1.0,
+          "Pebble Size": 0.869,
+          "Sky": 0.85,
+          "Sky_Green": 0.6,
+          "Sky_Blue": 0.25
+        }
+      },
+      {
+        "name": "Stones Across a Lake",
+        "params": {
+          "Pond Size": 0.869,
+          "Depth": 1.0,
+          "Pebble Size": 0.869,
+          "Rain": 0,
+          "Throw Speed": 0.812,
+          "Bounces": 0.615
+        }
+      },
+      {
+        "name": "Bass Lattice",
+        "params": {
+          "Shake": 0.75,
+          "Slow Motion": 0.4515
+        }
+      }
+    ]
+  }
+}

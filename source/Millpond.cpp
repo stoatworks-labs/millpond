@@ -1,5 +1,7 @@
 #include "Millpond.h"
 
+#include "ArenaPresets.h"
+
 #include "Diag.h"
 #include "GLState.h"
 
@@ -85,6 +87,18 @@ static_assert( PT_ABOUT_END - PT_ABOUT_TEXT == stoatworks::about::kParamCount,
                "add or remove a PT_ABOUT_BUTTON_n to match" );
 
 //---------------------------------------------------------------------------
+namespace
+{
+// The preset installer logs once, from the first constructor in Resolume, which
+// can come before InitGL has opened the log: open it here (idempotent, and
+// mkdir(2) rather than a shell) rather than lose the line.
+void presetLog( const std::string& message )
+{
+	millpond::diag::init();
+	millpond::diag::info( message );
+}
+} // namespace
+
 MillpondPlugin::MillpondPlugin()
 {
 	SetMinInputs( 1 );
@@ -262,6 +276,10 @@ MillpondPlugin::MillpondPlugin()
 	SetParamInfof( PT_BASS_BINS, "Bass Bins", FF_TYPE_STANDARD );
 	for( unsigned int id = PT_SHAKE; id <= PT_BASS_BINS; ++id )
 		SetParamGroup( id, "Faraday" );
+
+	// Resolume's own preset menu: write the bundled presets into its preset
+	// folder before Arena reads it. Once per process; nothing outside Resolume.
+	stoatworks::arena_presets::installBundled( &presetLog );
 }
 
 //---------------------------------------------------------------------------

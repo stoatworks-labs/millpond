@@ -1167,7 +1167,8 @@ function shakenDamping(k, viscosity, walls) {
 }
 
 /// A one-pole coefficient, exact for the frame's length; 1 (snap) when no time
-/// passed, which is what primes the envelope on the first frame.
+/// passed, which is what primes the envelope on the first frame. Bass.update
+/// lets a frame of no time through on that frame only.
 function coefficient(dt, tau) {
   if (dt <= 0) return 1;
   return f32(1 - f32(Math.exp(-dt / tau)));
@@ -1180,14 +1181,21 @@ class Bass {
   constructor() {
     this.envelope = 0;
     this.peak = 0;
+    this.primed = false;
   }
 
   reset() {
     this.envelope = 0;
     this.peak = 0;
+    this.primed = false;
   }
 
   update(bins, count, bassBins, dt) {
+    // No time has passed: nothing to attack or release, and the peak has not
+    // fallen. Only the first frame snaps (the plugin's Bass::Update).
+    if (this.primed && !(dt > 0)) return;
+    this.primed = true;
+
     const n = clamp(Math.min(bassBins, count), 0, 64);
     let sum = 0;
     for (let i = 0; i < n; i += 1) sum = f32(sum + f32(Math.sqrt(Math.max(0, bins ? bins[i] : 0))));
