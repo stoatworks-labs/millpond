@@ -25,10 +25,11 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
 - Film a clip through it: `ffmpeg -i in.mov -f rawvideo -pix_fmt rgba - | ./build/mptest --pipe --size WxH [--script cues] | ffmpeg …`
 
 ## Verify
-- Everything: `tools/verify.sh` (fresh universal build, every check, the
-  negative controls, the Faraday checks at two rasters and on Apple's software
-  renderer, the bit-exact comparison with the build before Faraday, the pipe
-  checks, the sweep, lipo, plist, ad-hoc signature, `oxbow probe`, the bench).
+- Everything: `tools/verify.sh` (20 steps: fresh universal build, every check,
+  the repeated draws, the negative controls, the Faraday checks at two rasters
+  and on Apple's software renderer, the bit-exact comparison with the build
+  before Faraday, the pipe checks, the sweep, lipo, plist, ad-hoc signature,
+  `oxbow probe`, the Arena presets, the bench).
   `SKIP_SOFTWARE=1` leaves out the software renderer, its slowest part;
   `MUTANTS=1` adds the shader mutants. Set `OXBOW=` to the oxbow binary when
   running from a worktree whose sibling has no oxbow build.
@@ -41,7 +42,20 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
   rasters), `--fresnel`, `--caustics` (conservation and the Jacobian),
   `--still` (flat water is the identity).
 - **The events**: `--skim-check`, `--rain`, `--audio`.
-- **The checks can fail**: `--negative`, all 13 against a wrong model.
+- **The host's habits (Resolume)**: `--repeats` (three draws an instant = one
+  draw, bit for bit: rain with a Drop and a Skim, Audio Pebbles and Audio Rain
+  on a busy beat, a kick shaking the pond), `--state` (a dirtied host: its own
+  program, its own textures on units 0-3 with unit 3 active, pack/unpack
+  alignment 1 and 2, all handed back), `--diag` (its own process: the first
+  constructor under 1 ms with no log folder made; then the folder made and
+  written through a path with a quote in it), `--host-clock` (milliseconds
+  from an hour in, the unit voted on in real time, each instant drawn twice).
+- `--repeat N` (any mode, `--film` and `--pipe` too) draws every frame N times
+  at one SetTime. verify.sh's "Repeated draws" step films rain, audio and the
+  shaken pond once and `--repeat 3` and compares their sha256.
+- **The checks can fail**: `--negative`, all 14 against a wrong model
+  (the one for `--repeats` sends each repeat 1 ms late). `--state`, `--diag` and
+  `--host-clock` have none.
 - No dead controls: `python3 tools/sweep.py` (37 live; the context table
   gives the ones that need a drop, a skim, a beat or a shaken pond).
 - **Faraday**: `--mathieu --onset --half --wavelength --seed --saturation
@@ -52,6 +66,29 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
   build. `python3 tools/mutate.py [--only V28,...]`: one-character mutants of
   the four Faraday shaders, on a temporary copy of the tree.
 - Render cost: `./build/mptest --bench` (Faraday rows included).
+- The Arena presets are current: verify.sh's "Arena presets" step runs the
+  kit's `arena_presets.py build . --check` (kit path overridable with
+  `ARENA_PRESETS_KIT`; skipped loudly without the backend checkout).
+
+## Arena presets
+- Six in Resolume's own menu (`presets/arena/Video Effects/SW Millpond/`):
+  Garden Pond, Puddle in the Rain, Swimming Pool, Golden Syrup, Stones Across
+  a Lake, Bass Lattice. No Preset control, so all are Arena-only. Ledger
+  `MP01` (`arena_presets_embed(millpond_core … MP01)`).
+- **Edit `presets/arena.json` by hand** (0..1 slider values; choices by option
+  NAME, looked up in `presets/arena-schema.json`), then
+  `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`
+  for `presets/arena/**.xml`. Commit both: the build only embeds the XML.
+- A preset carries every control not in `keep`, so what it doesn't name goes
+  to its default. `keep`: Detail, Pebble X/Y, Heading, Audio, Audio Pebbles,
+  Audio Rain, View, Mix, Bass Bins, Opacity. Drop, Skim, Still and About are
+  never carried, so a preset sets the pond up and throws nothing.
+- `presets/arena-schema.json` is `arena_presets.py harvest` against a running
+  Arena; redo it when a control changes. `check` and `shots` need Arena
+  restarted on the new build.
+- `source/ArenaPresets.{h,cpp}` and `cmake/ArenaPresets.cmake` are vendored by
+  the kit's `sync.sh`; edit the master. The constructor calls
+  `installBundled`, which writes only inside Arena/Avenue, once per process.
 
 ## Notes
 - **The water is exact per mode.** Inject → forward FFT → evolve (damped
@@ -99,6 +136,19 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
 - **Heights are Ã, not η**: η's RMS depends on the phase a frame lands on.
 - **A shaken frame longer than 1/30 s runs in chunks** (`kMaxShakenStep`), or
   the saturation's splitting lets a stroboscope jump grow the lattice.
+- **Repeat draws:** Resolume draws every instant 2+ times at one SetTime, with
+  the same spectrum. **A one-pole with dt 0 must not snap** (dt 0 is
+  coefficient 1): `audio::Analyser::Update` and `Bass::Update` return early
+  once primed when dt is not > 0; only the very first frame may snap. The
+  water steps by host time and needs no guard. Anything new stepped per call
+  goes behind the same test. `demo/plugin.js`'s `Bass.update` matches.
+- **The SDK's scoped bindings put back 0, not what they found.**
+  `SavedGLState` saves the program and the 2D textures on units 0-3
+  (`kUnits`), and `ScopedGLState` makes unit 0 active so hand-made bindings
+  land there. Bind a fifth unit and raise `kUnits`.
+- **No shell, no disk in the constructor.** The log's folder is mkdir(2), a
+  level at a time, never `std::system`; `installBundled` (inside Resolume
+  only) is the constructor's one disk work.
 - Public at github.com/stoatworks-labs/millpond; registered in the fleet's
   tables in stoatworks-backend and on the website.
 
@@ -112,7 +162,12 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
   the picture as dead; Damping, measured directly there, acts), then passed
   it 9/0/2 on 2026-11-19 against plugin-bench's `dcd55fc` expectation, which
   marks five of them out of the gate's reach and Slow Motion as audio. See
-  the README's Status. Never in a show. No OFX port or factory presets.
+  the README's Status. Never in a show. No OFX port and no Preset control (the
+  six presets are Arena-only).
+- v0.2.1 next (the Arena presets and the repeat-draw, log and GL-state
+  fixes). On macOS Resolume has only checked the presets (Arena 7.29, all six
+  listed and recalled exactly through REST, `arena_presets.py check`; drawn
+  as stills, not checked moving). v0.2.1 on Windows: WINDOWS_PENDING.
 - Faraday's open questions (the default Pattern, Slow Motion on by default,
   silence still calming the pond with Shake on, the fixed saturation) are in
   the README's Status and the guide's Known limits, for Allan.
@@ -148,5 +203,7 @@ built on the shared kit in `infrastructure/stoatworks-backend/resolume-demo/`, v
 `source/Diag.{h,cpp}` is a log file only, with no crash handler (this runs
 inside Resolume). It records which of the shaders failed to compile and
 the GL vendor/renderer, and the host clock's unit once it has been voted on.
+`diag::init()` (InitGL, or the preset installer's one line inside Resolume)
+makes the folder with mkdir(2), never a shell.
 
     ~/Library/Logs/millpond/millpond.YYYY-MM-DD.log

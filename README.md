@@ -4,7 +4,10 @@
 > (Anthropic), directed and reviewed by a human author. It has run in
 > Resolume only briefly: Arena 7.27.1 on Windows, on a software rasteriser, and
 > Arena 7.29.0 on a Mac, where the Faraday waves new in v0.2.0 pulsed to a
-> music file in the composition. It has never been in a show. Everything below
+> music file in the composition. It has never been in a show. Resolume has only
+> checked v0.2.1's presets: in Arena 7.29 on macOS all six are listed and each
+> recalls exactly through Arena's REST API, and each was drawn there as a still,
+> never watched moving. v0.2.1 on Windows: WINDOWS_PENDING. Everything below
 > is measured by an offline harness
 > that drives the plugin's own class in a headless GL context: the water against
 > the exact Cauchy–Poisson integral, evaluated in double precision (they agree to
@@ -224,10 +227,80 @@ over all of it, oscillating: the kind of regular pattern ITU-R BT.1702 and
 Ofcom's guidance treat as a hazard whatever the flash rate. Keep Shake low or
 Mix down if anyone watching may be photosensitive.
 
+## Presets in Resolume's preset menu
+
+From v0.2.1, Resolume's own preset menu (the dropdown at the top of the
+effect's panel) has six for SW Millpond. Millpond has no Preset control, so
+all six are Arena-only. They are the guide's
+[recipes](https://stoatworks-labs.com/software/millpond/guide/#recipes), set up
+for you. A pebble or a skim only goes in when you press **Drop** or **Skim**,
+and Shake needs bass, so a preset sets the pond up and leaves the throwing to
+you:
+
+- **Garden Pond**: the defaults, a 1.5 m pond 30 cm deep under about 1.6
+  raindrops a second. It's the way back to where you started.
+- **Puddle in the Rain**: 5 mm of water under heavy rain, 20 drops a second,
+  each 2 mm. The long waves are held back and the picture hardly wobbles.
+- **Swimming Pool**: a 3 m pool, 1.5 m deep, with Banks on Walls and a sun the
+  real sun's size (0.27°). The rings come back off the edges.
+- **Golden Syrup**: Viscosity at the top, 6 cm pebbles and an amber sky. Press
+  Drop: the ripples die before they leave the stone.
+- **Stones Across a Lake**: a 10 m lake, 2 m deep, no rain, 6 cm stones thrown
+  at 10 m/s with 25 bounces. Press Skim.
+- **Bass Lattice**: Shake at three-quarters (three times the threshold), Slow
+  Motion at its default 8×. Faraday waves on the bass: it does nothing until
+  a bass line reaches Millpond, and it can flash, so read the warning above
+  first.
+
+Each one sets every control it carries, so anything it doesn't name here goes
+back to its default.
+
+There's nothing to install: the first time Arena or Avenue loads Millpond, it
+writes them into `Documents/Resolume Arena/Presets/Video Effects/SW Millpond/`
+(Avenue's own folders in Avenue) before Resolume reads that folder. Loaded
+anywhere but Resolume, it writes nothing. No preset touches Detail, the
+pebble's aim (Pebble X, Pebble Y and Heading), the audio routing (Audio, Audio
+Pebbles and Audio Rain), Bass Bins, View, Mix or Arena's Opacity: those are
+your framing, your music and how you're mixing it. Millpond only replaces a
+preset it wrote and you haven't changed: edit one and yours stays, delete one
+and it stays gone. Delete the `SW Millpond` folder to get them all back, or
+set `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ## Status
 
-**v0.2.0, 2026-11-19, and still early days.** v0.2.0 adds Faraday waves
-and the user guide. With Shake at 0, the default, it is v0.1.0 bit for bit.
+**v0.2.1, and still early days.** v0.2.0 (Faraday waves and the user guide)
+came out on 2026-11-19, and v0.1.0 on 2026-09-23. v0.2.1 adds the presets
+above, and:
+
+- **The audio holds still when Resolume draws a frame again.** Resolume draws
+  each frame more than once, for its preview, its output and its thumbnails,
+  at the same time. Every one of those draws moved the audio analyser as if
+  time had passed with none: the noise in a mix fired pebbles, Audio Rain read
+  every level as full scale, and the strength of each hit was dropped at once.
+  Offline, a busy beat that dropped 24 pebbles drawn once dropped 110 drawn
+  three times a frame. Now a repeated draw changes nothing.
+- **Shake follows the bass as built.** The same repeats snapped the bass
+  envelope to the raw bass and lost its release and its 3-second
+  normalisation, so the lattice shook on each kick's raw shape at full scale.
+- **The log works whatever your home folder is called.** On macOS the log's
+  folder was made by a shell command run inside Resolume, on the thread
+  setting up its graphics, and a quote in the folder's name (O'Brien) stopped
+  the log being written at all.
+- **More of Resolume's graphics state comes back as it was**: the shader
+  program and the textures on the first four units too, so a host that keeps
+  its own bound across an effect still finds them there.
+
+With Shake at 0, the default, and each instant drawn once, it is still v0.1.0
+bit for bit (`tools/offcompare.sh`). v0.1.0 had the same audio fault, so where
+Resolume draws an instant twice with Audio Pebbles or Audio Rain up, v0.2.1 is
+the fixed picture, not v0.1.0's.
+
+**macOS, v0.2.1 in Resolume Arena 7.29**: Resolume has only checked the
+presets. Millpond loaded, and every one of the six is listed under SW Millpond
+and recalls exactly the values `presets/arena.json` asks for, read back
+through Arena's REST API. Each was drawn there as a still on a test picture;
+none was watched moving, so the fixes above are proven by the harness, not in
+Resolume.
 
 **In Arena 7.29.0 on a Mac** (Apple Silicon, v0.2.0, 2026-11-19), in a scratch
 composition driven over Arena's REST API and read from its output snapshots:
@@ -327,11 +400,13 @@ The gate's expectation was then changed to mark the five as out of its reach,
 with those numbers, and Slow Motion as needing audio. The second run used
 that expectation.
 
+**v0.2.1 on Windows: WINDOWS_PENDING.**
+
 Nothing is known about performance in Resolume or on Windows. Offline,
 `oxbow probe` reads the bundle the way a host does, and
 `oxbow selftest` instantiates it through the host's own path. There's no OpenFX
-port and there are no factory presets. Everything below was built and measured
-on macOS (Apple Silicon, M4 Max).
+port and no Preset control: the presets are in Resolume's own menu (above).
+Everything below was built and measured on macOS (Apple Silicon, M4 Max).
 
 What's measured, on this Mac:
 
@@ -351,8 +426,12 @@ What's measured, on this Mac:
 | the skim | 10 touches and the sink; hops d₀(1 − n/N) to **5e-8 m**; flights 2V₀√(1 − n/N) sin β/g. A throw harder than the pond stops at the far bank |
 | rain | 776 drops in 150 s against 768 ± 111 expected; none at Speed 0 |
 | audio | silence drops nothing; a beat every half second drops **19** pebbles in 10 s. The 20th hit is on frame 0, where nothing can have risen yet |
-| GL state | viewport, vertex array, program, active unit, framebuffer, blend, scissor, clear colour and eight texture units are all as the host left them, over three frames |
-| negative controls | **13** deliberately wrong models, **all 13** detected |
+| GL state | viewport, vertex array, program, active unit, framebuffer, blend, scissor, clear colour, pixel alignment and eight texture units are all as the host left them, over three frames. From v0.2.1 the host hands over its own program and its own textures on units 0 to 3, with unit 3 active and alignments that aren't the default, so a reset to 0 can't pass for putting back |
+| repeat draws | from v0.2.1: each instant drawn three times at one host time, as Resolume does, is the take drawn once, bit for bit: rain with a Drop and a Skim, Audio Pebbles and Audio Rain on a busy beat, and the pond shaken by a kick (`--repeats`; on v0.2.0's code, 24 pebbles drawn once and 110 drawn three times). `tools/verify.sh` also films rain, audio and the shaken pond once and three times an instant, and compares the bytes |
+| host clock | from v0.2.1, Resolume's way: milliseconds from an hour in, the unit voted on in real time, each instant drawn twice. Once settled every frame steps 1/60 s of host time (to 1e-6 s), and no frame, the settling one included, steps more than 0.1 s |
+| log | from v0.2.1: the first constructor takes under 1 ms and leaves the disk alone, and the log's folder is made and written through a path with a quote in it |
+| Arena presets | from v0.2.1: the preset XML compiled in is what `presets/arena.json` says |
+| negative controls | **14** deliberately wrong models, **all 14** detected |
 | dead controls | **31** parameters, all live |
 
 Render cost (`mptest --bench`, busy rain): **0.9 ms/frame at 720p, 1.0 at
@@ -361,6 +440,9 @@ raster, so the 1080p frame costs 0.85 ms at Detail 512 and 4.4 ms at 2048.
 
 What **isn't** verified yet:
 
+- **v0.2.1 in Resolume: only the presets.** The repeat-draw, log and GL-state
+  fixes are proven by the harness against what Resolume does, not watched in
+  Resolume.
 - **Linear theory.** The craters are deeper than linear theory strictly
   covers (Splash defaults to half the radius), and the water responds
   linearly anyway. No breaking, no crown splash, no Worthington jet, and no
@@ -457,8 +539,12 @@ The offline harness renders the plugin's own class headless:
     ./build/mptest --skim-check           the hops shorten linearly
     ./build/mptest --rain                 Poisson at the rate asked for
     ./build/mptest --audio                a beat drops a pebble a beat
+    ./build/mptest --repeats              three draws an instant are the one draw, bit for bit
     ./build/mptest --state                the host's GL state comes back as it went in
+    ./build/mptest --diag                 a quick constructor, and the log through a quote in its path
+    ./build/mptest --host-clock           Resolume's millisecond clock, voted on in real time
     ./build/mptest --negative             every check above, against a wrong model
+    ./build/mptest --film 240 --repeat 3 > f.raw   any render drawn three times an instant
     ./build/mptest --bench                720p through 4K
     python3 tools/sweep.py                no control is silently dead
     tools/verify.sh                       all of it
@@ -482,6 +568,12 @@ The Faraday checks (each also takes `--size WxH`, and
     ./build/mptest --faraday-negative     every Faraday check, against a wrong model
     tools/offcompare.sh                   Shake 0 against the last build before Faraday, bit for bit
     python3 tools/mutate.py               one-character mutants of the Faraday shaders
+
+The presets in Resolume's menu are `presets/arena.json`, written by hand.
+`arena_presets.py build .`, from the fleet's preset kit
+(stoatworks-backend/resolume-presets), turns that into the XML under
+`presets/arena/`, which is committed and compiled into the plugin, and
+`tools/verify.sh` checks the XML is current.
 
 Filming uses the fleet's frame format and cue sheets:
 

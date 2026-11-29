@@ -233,6 +233,70 @@ ponds. The rate now gives the fastest wave six e-foldings on the way in.
 the above and are all gone again. If you add more, grep for `getenv` before
 you commit.
 
+### Resolume's habits, found for v0.2.1
+
+Each was a real defect, and each has a check that fails on v0.2.0's code.
+
+**Resolume draws every instant two or more times** (preview, output,
+thumbnails), SetTime restating the same time and the Audio buffer the same
+spectrum. The water, the rain and the buttons needed no change: they step by
+host time, so a draw at dt 0 moves no wave and draws no drop, and a press acts
+on its rising edge, which only the first draw sees. The followers did not
+hold. **A one-pole with dt 0 must not snap.** `coefficient( dt, tau )` returns
+1 for dt ≤ 0, which is what primes a follower on its first frame, and every
+repeat went through it. In `audio::Analyser` the flux floor fell to 0 and a
+mix's noise fired onsets, the peak fell to the level so Audio Rain read full
+scale, and the kick's hold was lost. In `Bass` the envelope snapped to the raw
+bass and the peak down to it, the 80 ms release and the 3 s normalisation
+gone, so Shake ran on the kick's raw shape at full scale. `--repeats` on the
+old code: 24 pebbles drawn once, 110 drawn three times. Both `Update`s now
+return early once primed when dt is not > 0 (the analyser clears `fired`
+first); only the very first frame may snap. There is no `kRepeatSeconds`
+guard here, because the water needs none: anything new that steps per call
+rather than per second goes behind the same test, or `--repeats` finds it.
+`demo/plugin.js`'s `Bass.update` carries the same `primed` guard; the page
+has no onset analyser to keep in step.
+
+**The SDK's scoped bindings put back 0, not what they found.**
+`ScopedShaderBinding` and `Scoped2DTextureBinding` restore 0, so a host that
+kept its own program or textures bound across a plugin call found them gone,
+and a buffer allocated on the first frame bound on whichever unit the host
+left active. `SavedGLState` now also captures and restores the program and
+the 2D textures on units 0–3 (`kUnits`: every unit the passes bind, 0–2 in
+the composite and 0–3 in the shaken evolve), and `ScopedGLState` makes unit 0
+active on entry, so the bindings made by hand (the twiddles, the drive table,
+the buffers' allocation) land on a unit `Restore` covers. A pass that binds a
+fifth unit must raise `kUnits`. v0.2.0's `--state` handed over program 0 with
+unit 0 active and expected 0 bound everywhere, so "reset" passed for
+"restored". It now hands over a program of its own, its own textures on units
+0–3 with unit 3 left active, and pack and unpack alignments of 1 and 2. The
+`state-shaken` negative control leaks a texture onto unit 5, since a leak on
+unit 2 is now put back.
+
+**The log's folder was made by a shell.** `createDirectories` ran
+`std::system( "mkdir -p '<folder>'" )`: a shell forked inside the host on the
+thread initialising GL (4 ms here), and a home folder with a quote in its name
+ended the quoting, so the folder was never made and nothing was logged. It is
+mkdir(2) now, a level at a time (an existing level is EEXIST, which is fine).
+**A constructor must not shell out or touch the disk**: Arena 7.29 tears down
+one instance on another thread while it creates the next, and the SDK's
+prototype goes mid-instantiateGL behind a slow constructor. `--diag` runs the
+first constructor of its process (the log opens once per process) and wants it
+under 1 ms with the log folder untouched, then has `diag::init()` make
+`O'Brien's "pond"/logs`, two missing levels, and write to it. The constructor's
+one disk work is `installBundled` (the presets), and only inside Arena or
+Avenue; its logger, `presetLog`, calls `diag::init()` so the installer's one
+line isn't lost, which in Resolume can open the log from the constructor
+(mkdir(2), still no shell). Windows' `CreateDirectoryA` path is unchanged.
+
+**Nothing ran the clock-unit vote.** The settling-frame fix above had no check
+that exercised it: every check declares the harness's clock to be seconds
+(`SetClockScaleForTest`). `--host-clock` runs it as Resolume does,
+milliseconds from 3.6e6 in real time at 60 fps (it sleeps, about 0.75 s), each
+instant drawn twice, with the unit left undecided. Settled, each of the last
+ten frames steps 1/60 s to 1e-6; no frame, the settling one included, steps
+more than 0.1 s (the jump it guards against is the 0.25 s clamp).
+
 ## Every numeric check, and where its tolerance comes from
 
 Asked of each: would it still hold on another rasteriser, at another raster?
@@ -251,15 +315,22 @@ Asked of each: would it still hold on another rasteriser, at another raster?
 | `--caustics` still | 1e-6 | division as reciprocal × multiply |
 | `--caustics` rain | mean 1 ± 0.005 | edge crossings (balanced) plus coverage luck (unbiased, jittered); measured ≤ 0.1% |
 | `--caustics` plane | exact variation over ±0.8 mesh cell + 0.01, on each column's mean over 360 rows | a triangle carries its mean focus and reaches 0.8 cell once jittered; the row mean takes out which triangle covers which pixel, and the oblique suns failed per pixel on exactly that luck |
-| `--state` | exact | every piece of GL state a host could care about, after three frames |
+| `--state` | exact | every piece of GL state a host could care about, after three frames; from v0.2.1 handed over dirty (its own program, its own textures on units 0–3 with unit 3 active, pack/unpack alignment 1 and 2), so a reset to 0 cannot pass |
+| `--repeats` | exact: output, surface, impact count and (shaken) the bass envelope every frame | three draws an instant must be the one draw. Four scenes: rain with a Drop and a Skim, Audio Pebbles and Audio Rain on a busy beat (every bin flickering up to 40%, hashed on the millisecond so each draw of an instant reads the same), a kick shaking the pond. v0.2.0's code: 24 pebbles once, 110 three times |
+| `--diag` | first constructor < 1 ms, log folder untouched; folder made and written in < 2 ms | a host's patience with a constructor; the quote in the path must survive |
+| `--host-clock` | settled steps 1/60 s ± 1e-6 s; no step over 0.1 s | a frame of host time in float is 1e-7 out; the wall clock's jitter is 1e-4 and more; the jump guarded against is the 0.25 s clamp |
+| Repeated draws (verify.sh) | the same sha256 | rain, Audio Pebbles and Audio Rain on `--beat`, and Shake 0.5 on `--kick`: 240 frames at 160×90 once, then `--repeat 3` |
 | `--still` | 1e-5 | float; one 8-bit code value is 4e-3 |
 | `--skim-check` | 1e-5 m, 1e-4 rad | positions stored as float metres |
 | `--rain` | 4√N | Poisson; a false alarm one run in 16,000 |
 | `--audio` | exactly 19 | deterministic feed; the frame-0 hit cannot be an onset |
 
 The physics checks run on a grid sized in metres, so their raster is
-irrelevant. The optics checks run at 480×270 and 1280×720. Every check has a
-negative control in `--negative`, and all 13 fail against their wrong model.
+irrelevant. The optics checks run at 480×270 and 1280×720. Every check but
+`--state`, `--diag` and `--host-clock` has a negative control in
+`--negative`, and all 14 fail against their wrong model. From v0.2.1 that
+includes `--repeats`, whose wrong model sends each repeat draw 1 ms late, a
+new instant. The three without one compare API facts and timings, not a model.
 
 ## Shape of the code
 
@@ -270,10 +341,17 @@ negative control in `--negative`, and all 13 fail against their wrong model.
     source/Millpond.*    the plugin: clock, events, buffers, the passes
     source/Audio.*       rosette's analyser
     source/PassBuffer.*  FFGLFBO with the leak fixed, plus wrap modes
-    source/GLState.h     put the host's state back
+    source/GLState.h     put the host's state back (the program and units 0-3's
+                         textures too)
     source/Faraday.*     the shaken tank's CPU half: k_c, the threshold, the
                          drive table in double, the stroboscope, the bass
-    tools/mptest/        the harness: checks, --pipe/--film/--script, --bench
+    source/ArenaPresets.* the fleet kit's installer, vendored (Arena's preset
+                         folder, once per process)
+    presets/arena.json   the six Arena presets, by hand; arena-schema.json is
+                         Arena's control list, harvested
+    presets/arena/       the preset XML, built by the kit and compiled in
+                         (cmake/ArenaPresets.cmake)
+    tools/mptest/        the harness: checks, --pipe/--film/--script, --repeat, --bench
     tools/sweep.py       no control is silently dead
     tools/offdump/       dumps ten scenes' floats, for offcompare.sh
     tools/offcompare.sh  Shake 0 against the build before Faraday, bit for bit
@@ -312,7 +390,20 @@ slices; `oxbow probe` reads `SW Millpond` / `MP01` / effect), and `oxbow
 selftest` instantiates the plugin through the host path and renders 120
 frames.
 
+Added for v0.2.1, on macOS: `tools/verify.sh` green with the new checks
+(`--repeats`, `--diag`, `--host-clock`, the stronger `--state`, the "Repeated
+draws" and "Arena presets" steps, 14 of 14 negative controls), and the plugin
+loaded in Arena 7.29, where every one of the six Arena presets is listed and
+recalls exactly through the REST API (`arena_presets.py check`). Each was
+drawn there as a still on a test picture (`arena_presets.py shots`); none was
+checked moving.
+
 Assumed, or not yet done:
+
+- **v0.2.1 in Resolume: only the presets.** The repeat-draw fix to the
+  analyser and the bass envelope, the mkdir(2) log folder and the wider
+  `SavedGLState` are proven by the harness against what Arena does, not
+  watched in Arena. v0.2.1 on Windows: WINDOWS_PENDING.
 
 - **In Resolume only briefly.** In win-lab's Arena 7.27.1 (no GPU, no sound
   device), `plugin-bench/arena/arenaprobe.py` found v0.1.0 and then v0.2.0's
@@ -339,7 +430,7 @@ Assumed, or not yet done:
   never measured them.
 - **Windows only on llvmpipe.** It builds under MSVC 2022, and R32F additive
   blending and vertex texture fetch work on llvmpipe. They are standard on
-  DX11-class GPUs, but untested on one.
+  DX11-class GPUs, but untested on one. v0.2.1 on Windows: WINDOWS_PENDING.
 - **The GPU-less CI runner** would run the transforms in software. It has not
   been tried; `verify.sh` is ~80 s here, and the sweep and `--negative` are
   the slow parts to gate if it crawls.
@@ -699,6 +790,56 @@ unless stated:
   (`PlanShake`, the bass envelope, the chunks) is a hand port, compared once by
   hand with a C++ build and with `mptest` (see "The browser demo"). Nothing
   re-runs that comparison. The page's bass is generated, not Resolume's FFT.
+
+## Arena-native presets (v0.2.1)
+
+Six presets in Resolume's own preset menu, written by the fleet kit
+(`~/Projects/infrastructure/stoatworks-backend/resolume-presets/`): Garden
+Pond, Puddle in the Rain, Swimming Pool, Golden Syrup, Stones Across a Lake
+and Bass Lattice, the guide's recipes. Millpond has no Preset control, so all
+six are Arena-only. Ledger key `MP01`.
+
+- **`presets/arena.json` is the source, edited by hand.** There is no
+  Presets.h to generate it from. Values are 0..1 slider positions, converted
+  in `Controls.cpp` (Depth 0.725 is 0.3 m, Rain 0.27 about 1.6 drops a
+  second); Banks is written by option name ("Walls"), looked up in
+  `presets/arena-schema.json`, never by position. Sky is three controls in
+  Arena: `Sky`, `Sky_Green`, `Sky_Blue`.
+- **Then `python3 ~/Projects/infrastructure/stoatworks-backend/resolume-presets/arena_presets.py build <worktree>`**
+  writes `presets/arena/Video Effects/SW Millpond/*.xml`, which
+  `cmake/ArenaPresets.cmake` (`arena_presets_embed(millpond_core … MP01)` in
+  CMakeLists.txt) compiles in. Commit both: the build only embeds the XML.
+  verify.sh's "Arena presets" step runs `build . --check` and fails on stale
+  XML; it skips loudly when the kit is missing (`ARENA_PRESETS_KIT` overrides
+  the path).
+- **A preset carries every control not in `keep`**, so whatever it doesn't
+  name goes back to its default. Garden Pond names only Depth 0.725 and Rain
+  0.27, the defaults, so it is the defaults written out; Bass Lattice names
+  Slow Motion 0.4515 (8×, the default) to keep it explicit next to Shake 0.75
+  (three times the threshold).
+- **`keep`:** Detail (a cost, not a look), Pebble X/Y and Heading (the aim),
+  Audio, Audio Pebbles, Audio Rain and Bass Bins (what is routed in and how it
+  is read), View, Mix and Arena's Opacity. Drop, Skim, Still and the About
+  block are buttons and text: never carried.
+- **The presets set the pond up; they throw nothing.** Drop and Skim are
+  events, so Golden Syrup and Stones Across a Lake wait for a press, and
+  Shake needs bass, so Bass Lattice is a still pond until a bass line reaches
+  it. A still of any of them is a pond at rest unless rain is on, so describe
+  them by what they set up, not by what a shot shows.
+- **Against a running Arena:** `arena_presets.py harvest <worktree>` re-reads
+  the control list into `presets/arena-schema.json` (redo it when a control
+  changes); `check` and `shots` need Arena restarted on the new build,
+  because it reads the preset folder once, at startup.
+- **The install:** the constructor calls `installBundled( &presetLog )` once
+  per process, only inside Arena or Avenue. It replaces only a preset it
+  wrote and the user hasn't edited, and never deletes one, so a renamed or
+  dropped preset stays on users' disks: keep the names once shipped.
+  `STOATWORKS_ARENA_PRESETS=off` stops it. `source/ArenaPresets.{h,cpp}` and
+  `cmake/ArenaPresets.cmake` are vendored by the kit's `sync.sh`: fix the
+  master, never here.
+- **Names are file names.** Arena drops commas from a listed name, and
+  `build` refuses one.
+- The demo has none of them: they are Resolume's menu, not a control.
 
 ## The browser demo
 

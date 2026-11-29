@@ -28,15 +28,18 @@ picture all come out of those equations.
 light rain, on the harness's own card. Rendered by the plugin's offline harness, not captured
 from Resolume.*
 
-> **Before you rely on this:** it's at **v0.2.0**, and still early days. What's established is
+> **Before you rely on this:** this is **v0.2.1**, and still early days. What's established is
 > established offline, on an Apple Silicon Mac, by a harness that drives the plugin's own code
 > in a headless GL context. The rings match the exact Cauchy–Poisson integral to 0.01%, the
 > light matches Snell and Fresnel, and the Faraday lattice starts where the damped Mathieu
 > equation says it must (to 7 × 10⁻⁵), answers at exactly half the drive, and has the spacing
-> millpond's own dispersion relation gives. Thirty-one models that are wrong on purpose are all
+> millpond's own dispersion relation gives. Thirty-two models that are wrong on purpose are all
 > caught. **In Resolume** it has run in Arena 7.27.1 on Windows on software rendering, and, from
 > v0.2.0, in **Arena 7.29.0 on a Mac**, where every control showed and the Faraday lattice
-> **pulsed to a music file playing in the composition**. It has **never been in a show**, and the
+> **pulsed to a music file playing in the composition**. v0.2.1 has only had its presets checked
+> in Resolume: in Arena 7.29 on macOS all six are listed and each recalls exactly through
+> Arena's REST API, and each was drawn there as a still, never watched moving. v0.2.1 on
+> Windows: WINDOWS_PENDING. It has **never been in a show**, and the
 > Faraday model is a model: real water departs from it (see [Known limits](#known-limits)). Try
 > it on a spare layer before you put it in a show.
 >
@@ -66,6 +69,10 @@ Or skip the installer and copy `Millpond.dll` out of the `.zip` by hand.
 load unchanged: every v0.1.0 control keeps its place (only the About group's buttons moved
 down one, to make room for User guide, and buttons hold nothing), and with Shake at 0 (the
 default) the picture is v0.1.0's, bit for bit.
+
+**Upgrading from v0.2.0:** replace the file. v0.2.1 adds no control, so compositions load
+unchanged, and the six presets appear in Resolume's own preset menu the first time it loads
+Millpond (see [Presets in Resolume's preset menu](#presets-in-resolumes-preset-menu)).
 
 ---
 
@@ -302,6 +309,12 @@ What was measured in Arena 7.29.0 on a Mac, with Shake up and Rain off:
   matching `.wav` file beside them. With `Beat 001.mov` playing, Millpond heard silence. If the
   lattice doesn't move, check that the clip you're playing has sound at all.
 
+Resolume draws each frame more than once, for its preview, its output and its thumbnails, at
+the same time. From v0.2.1 only the first draw of an instant moves the sound analysis. Before,
+every draw did, as if time had passed with none: the noise in a mix dropped pebbles, Audio Rain
+read every level as full scale, and Shake shook on the raw bass at full strength instead of its
+smoothed level.
+
 ---
 
 ## Flashing, and keeping it safe
@@ -372,6 +385,49 @@ demo](https://millpond-demo.stoatworks-labs.com/) opens with Shake at 0.
   steady bass, and the other Faraday controls at their defaults. For a larger lattice, lower
   Drive; for the ripples to stay between the bass notes, lower Damping.
 
+Six of these are also in Resolume's own preset menu, below.
+
+---
+
+## Presets in Resolume's preset menu
+
+From v0.2.1, Resolume's own preset menu, the dropdown at the top of the effect's panel, has six
+for SW Millpond. Millpond has no Preset control, so all six are Arena-only. They're the recipes
+above, set up for you. A pebble or a skim only goes in when you press **Drop** or **Skim**, and
+Shake needs bass, so a preset sets the pond up and leaves the throwing to you:
+
+- **Garden Pond**: the defaults, a 1.5 m pond 30 cm deep under about 1.6 raindrops a second.
+  It's the way back to where you started.
+- **Puddle in the Rain**: **Depth** 5 mm, **Rain** heavy (20 drops a second), **Rain Size**
+  2 mm. The long waves are held back and the picture hardly wobbles.
+- **Swimming Pool**: **Pond Size** 3 m, **Depth** 1.5 m, **Banks** on Walls, **Sun Size**
+  0.27°, the real sun's. The rings come back off the edges.
+- **Golden Syrup**: **Viscosity** at the top, **Pebble Size** 6 cm and an amber **Sky**. Press
+  Drop: the ripples die before they leave the stone.
+- **Stones Across a Lake**: **Pond Size** 10 m, **Depth** 2 m, no rain, **Pebble Size** 6 cm,
+  **Throw Speed** 10 m/s, **Bounces** 25. Press Skim.
+- **Bass Lattice**: **Shake** at three-quarters, three times the threshold, with **Slow
+  Motion** at its default 8×. It does nothing until a bass line reaches Millpond (see [Where the
+  sound comes from](#where-the-sound-comes-from)), and it can flash: read [Flashing, and
+  keeping it safe](#flashing-and-keeping-it-safe) before you use it in front of an audience.
+
+Each one sets every control it carries, so anything it doesn't name here goes back to its
+default.
+
+There's nothing to install. The first time Arena or Avenue loads Millpond, it writes them into
+`Documents/Resolume Arena/Presets/Video Effects/SW Millpond/` (Avenue's own folders in Avenue)
+before Resolume reads that folder, so they're there on the first launch. Loaded anywhere but
+Resolume, it writes nothing.
+
+No preset in that menu touches **Detail**, the pebble's aim (**Pebble X**, **Pebble Y** and
+**Heading**), the sound (**Audio**, **Audio Pebbles**, **Audio Rain** and **Bass Bins**),
+**View**, **Mix** or Resolume's own Opacity: those are your framing, your music and how you're
+mixing it.
+
+Millpond only replaces a preset it wrote and you haven't changed: edit one and yours stays,
+delete one and it stays gone. Delete the `SW Millpond` folder to get them all back, or set the
+environment variable `STOATWORKS_ARENA_PRESETS=off` to stop it writing anything.
+
 ---
 
 ## Performance
@@ -401,6 +457,11 @@ Raise Bass Bins if the bass line is higher than the lowest bands.
 **With Shake up, the rain looks jerky and dies quickly.** That's Slow Motion and Damping acting on
 everything, even in silence. Lower Damping, or turn Shake to 0 between songs.
 
+**Audio Pebbles drops pebbles on nothing, or Audio Rain pours whatever the level.** From
+v0.2.1 it shouldn't. Resolume draws each frame more than once, and before v0.2.1 every draw
+moved the sound analysis, so in Resolume the noise in a mix fired pebbles and Audio Rain read
+full scale. If you still see it, it's a bug worth reporting, with the host and version.
+
 **The lattice flickers fast.** Slow Motion is low. Put it back to 8× (see the warning).
 
 **The lattice is faint or missing at a high Drive.** Its cells are small against the grid (see
@@ -420,13 +481,19 @@ macOS    ~/Library/Logs/millpond/millpond.YYYY-MM-DD.log
 Windows  %LOCALAPPDATA%\millpond\logs\millpond.YYYY-MM-DD.log
 ```
 
+From v0.2.1 the log's folder is made without running a shell command inside Resolume, and on
+macOS a quote in your home folder's name no longer stops the log being written.
+
 ---
 
 ## Known limits
 
 - **Run in Resolume only briefly:** in Arena 7.27.1 on Windows (software rendering, no sound
   device, so the Faraday controls that need bass weren't tried there) and in Arena 7.29.0 on a
-  Mac. Never in a show, never timed inside Resolume, never on a GPU other than one Mac's.
+  Mac. Never in a show, never timed inside Resolume, never on a GPU other than one Mac's. For
+  v0.2.1, Resolume has only checked the presets: all six listed and recalled exactly in Arena
+  7.29 on macOS, and drawn as stills. None was watched moving, and the v0.2.1 fixes are proven
+  by the harness, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
 - **Linear waves.** The craters are deeper than linear theory strictly covers, and the water
   responds linearly anyway: no breaking, no crown splash, no jet. A full Shake drives the lattice
   steeper than linear theory covers too, and it stays smooth where real water would throw
@@ -456,7 +523,9 @@ Windows  %LOCALAPPDATA%\millpond\logs\millpond.YYYY-MM-DD.log
   early.
 - **It can flash** with Shake up and Slow Motion low (see above).
 - **The inspector shows slider positions**, not metres or hertz. This guide gives the ranges.
-- **No presets** and no OpenFX version.
+- **No Preset control** and no OpenFX version. The six presets are in Resolume's own menu
+  only (see [Presets in Resolume's preset menu](#presets-in-resolumes-preset-menu)), and they
+  set the pond up without pressing Drop or Skim for you.
 
 ---
 
