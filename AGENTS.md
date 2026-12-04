@@ -403,7 +403,7 @@ Assumed, or not yet done:
 - **v0.2.1 in Resolume: only the presets.** The repeat-draw fix to the
   analyser and the bass envelope, the mkdir(2) log folder and the wider
   `SavedGLState` are proven by the harness against what Arena does, not
-  watched in Arena. v0.2.1 on Windows: WINDOWS_PENDING.
+  watched in Arena. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 
 - **In Resolume only briefly.** In win-lab's Arena 7.27.1 (no GPU, no sound
   device), `plugin-bench/arena/arenaprobe.py` found v0.1.0 and then v0.2.0's
@@ -430,7 +430,7 @@ Assumed, or not yet done:
   never measured them.
 - **Windows only on llvmpipe.** It builds under MSVC 2022, and R32F additive
   blending and vertex texture fetch work on llvmpipe. They are standard on
-  DX11-class GPUs, but untested on one. v0.2.1 on Windows: WINDOWS_PENDING.
+  DX11-class GPUs, but untested on one. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 - **The GPU-less CI runner** would run the transforms in software. It has not
   been tried; `verify.sh` is ~80 s here, and the sweep and `--negative` are
   the slow parts to gate if it crawls.

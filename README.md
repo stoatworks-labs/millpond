@@ -7,7 +7,7 @@
 > music file in the composition. It has never been in a show. Resolume has only
 > checked v0.2.1's presets: in Arena 7.29 on macOS all six are listed and each
 > recalls exactly through Arena's REST API, and each was drawn there as a still,
-> never watched moving. v0.2.1 on Windows: WINDOWS_PENDING. Everything below
+> never watched moving. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped). Everything below
 > is measured by an offline harness
 > that drives the plugin's own class in a headless GL context: the water against
 > the exact Cauchy–Poisson integral, evaluated in double precision (they agree to
@@ -400,7 +400,7 @@ The gate's expectation was then changed to mark the five as out of its reach,
 with those numbers, and Slow Motion as needing audio. The second run used
 that expectation.
 
-**v0.2.1 on Windows: WINDOWS_PENDING.**
+**v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped).**
 
 Nothing is known about performance in Resolume or on Windows. Offline,
 `oxbow probe` reads the bundle the way a host does, and

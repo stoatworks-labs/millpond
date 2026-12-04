@@ -167,7 +167,7 @@ Damping, Slow Motion, Pattern, Bass Bins); the spec is
 - v0.2.1 next (the Arena presets and the repeat-draw, log and GL-state
   fixes). On macOS Resolume has only checked the presets (Arena 7.29, all six
   listed and recalled exactly through REST, `arena_presets.py check`; drawn
-  as stills, not checked moving). v0.2.1 on Windows: WINDOWS_PENDING.
+  as stills, not checked moving). v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 - Faraday's open questions (the default Pattern, Slow Motion on by default,
   silence still calming the pond with Shake on, the fixed saturation) are in
   the README's Status and the guide's Known limits, for Allan.

@@ -39,7 +39,7 @@ from Resolume.*
 > **pulsed to a music file playing in the composition**. v0.2.1 has only had its presets checked
 > in Resolume: in Arena 7.29 on macOS all six are listed and each recalls exactly through
 > Arena's REST API, and each was drawn there as a still, never watched moving. v0.2.1 on
-> Windows: WINDOWS_PENDING. It has **never been in a show**, and the
+> Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped). It has **never been in a show**, and the
 > Faraday model is a model: real water departs from it (see [Known limits](#known-limits)). Try
 > it on a spare layer before you put it in a show.
 >
@@ -493,7 +493,7 @@ macOS a quote in your home folder's name no longer stops the log being written.
   Mac. Never in a show, never timed inside Resolume, never on a GPU other than one Mac's. For
   v0.2.1, Resolume has only checked the presets: all six listed and recalled exactly in Arena
   7.29 on macOS, and drawn as stills. None was watched moving, and the v0.2.1 fixes are proven
-  by the harness, not in Resolume. v0.2.1 on Windows: WINDOWS_PENDING.
+  by the harness, not in Resolume. v0.2.1 on Windows: Arena 7.27.1 on win-lab (Mesa llvmpipe) loaded it with every control as declared and listed and recalled all 6 presets exactly; the gate passed 9 checks and failed none (2 skipped).
 - **Linear waves.** The craters are deeper than linear theory strictly covers, and the water
   responds linearly anyway: no breaking, no crown splash, no jet. A full Shake drives the lattice
   steeper than linear theory covers too, and it stays smooth where real water would throw
