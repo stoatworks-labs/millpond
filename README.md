@@ -51,15 +51,15 @@ Resolume.*
 
 ## Download
 
-**[v0.2.0](https://github.com/stoatworks-labs/millpond/releases/tag/v0.2.0)** — prebuilt for macOS and Windows. Pick your platform:
+**[v0.2.1](https://github.com/stoatworks-labs/millpond/releases/tag/v0.2.1)** — prebuilt for macOS and Windows. Pick your platform:
 
 <details>
 <summary><b>macOS</b> — Universal (Apple Silicon + Intel)</summary>
 
 | Build | Download | Size |
 | --- | --- | --- |
-| Universal (Apple Silicon + Intel) · .dmg disk image | [`millpond-0.2.0-macos-universal.dmg`](https://github.com/stoatworks-labs/millpond/releases/download/v0.2.0/millpond-0.2.0-macos-universal.dmg) | 282 KB |
-| Universal (Apple Silicon + Intel) · .zip archive | [`millpond-macos-universal.zip`](https://github.com/stoatworks-labs/millpond/releases/latest/download/millpond-macos-universal.zip) | 232 KB |
+| Universal (Apple Silicon + Intel) · .dmg disk image | [`millpond-0.2.1-macos-universal.dmg`](https://github.com/stoatworks-labs/millpond/releases/download/v0.2.1/millpond-0.2.1-macos-universal.dmg) | 330 KB |
+| Universal (Apple Silicon + Intel) · .zip archive | [`millpond-macos-universal.zip`](https://github.com/stoatworks-labs/millpond/releases/latest/download/millpond-macos-universal.zip) | 272 KB |
 
 </details>
 
@@ -68,8 +68,8 @@ Resolume.*
 
 | Build | Download | Size |
 | --- | --- | --- |
-| x64 · .exe installer | [`millpond-0.2.0-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/millpond/releases/download/v0.2.0/millpond-0.2.0-windows-x86_64-setup.exe) | 267 KB |
-| x64 · .zip archive | [`millpond-windows-x86_64.zip`](https://github.com/stoatworks-labs/millpond/releases/latest/download/millpond-windows-x86_64.zip) | 136 KB |
+| x64 · .exe installer | [`millpond-0.2.1-windows-x86_64-setup.exe`](https://github.com/stoatworks-labs/millpond/releases/download/v0.2.1/millpond-0.2.1-windows-x86_64-setup.exe) | 292 KB |
+| x64 · .zip archive | [`millpond-windows-x86_64.zip`](https://github.com/stoatworks-labs/millpond/releases/latest/download/millpond-windows-x86_64.zip) | 163 KB |
 
 </details>
 
